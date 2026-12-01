@@ -36,6 +36,15 @@ const getSocketUrl = () => {
   }
 };
 
+// Notification types that ring, and the roles they ring for.
+const RING_RULES = {
+  NEW_BOOKING: ['vendor'],
+  STAFF_ASSIGNED: ['staff'],
+  BOOKING_RESCHEDULED: ['vendor', 'staff']
+};
+
+const shouldRing = (type, role) => Boolean(RING_RULES[type]?.includes(role));
+
 // One shared connection per user for the whole app. useSocket() is called from
 // App, the layouts and some pages; each call used to open its own connection,
 // so every notification arrived (and was toasted / refreshed) several times.
@@ -83,9 +92,14 @@ const createSocket = (userId) => {
     // Keep the notification store and live list updates active.
     window.dispatchEvent(new CustomEvent('new-socket-notification', { detail: notification }));
 
-    // Play Sound
-    const audio = new Audio('https://assets.mixkit.co/active_storage/sfx/2358/2358-preview.mp3');
-    audio.play().catch(e => console.log('Sound playback failed:', e.message));
+    // Ring only for vendor/staff booking events. Every other notification
+    // (wallet top-up, trial extended, reviews, admin sync, customer updates)
+    // stays silent.
+    const notificationRole = String(notification?.role || '').toLowerCase();
+    if (shouldRing(notificationType, notificationRole)) {
+      const audio = new Audio('https://assets.mixkit.co/active_storage/sfx/2358/2358-preview.mp3');
+      audio.play().catch(e => console.log('Sound playback failed:', e.message));
+    }
   });
 
   // Listen for Force Logout Events

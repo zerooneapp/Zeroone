@@ -259,11 +259,18 @@ class NotificationService {
         }), PUSH_REQUEST_TIMEOUT_MS, 'Web FCM request')
         : Promise.resolve({ successCount: 0, failureCount: 0, responses: [] });
 
-      // Quiet types must not use the high-importance (ring/alert) channel.
-      // Omitting channelId lets Android use the default FCM channel.
-      const QUIET_PUSH_TYPES = new Set(['NEW_REVIEW']);
+      // Only these booking events use the high-importance (ring/alert)
+      // channel, and only for the listed roles. Everything else (wallet,
+      // trial, reviews, customer updates...) omits channelId so Android uses
+      // the default FCM channel.
+      const RING_PUSH_RULES = {
+        NEW_BOOKING: ['vendor'],
+        STAFF_ASSIGNED: ['staff'],
+        BOOKING_RESCHEDULED: ['vendor', 'staff']
+      };
       const pushType = String(payload.data?.type || payload.type || '').toUpperCase();
-      const isQuietPush = QUIET_PUSH_TYPES.has(pushType);
+      const pushRole = String(payload.role || '').toLowerCase();
+      const isQuietPush = !RING_PUSH_RULES[pushType]?.includes(pushRole);
 
       const mobileOnlyTokens = mobileTokens.filter((token) => !webTokenSet.has(token));
       const mobileResponseTask = mobileOnlyTokens.length ? withTimeout(admin.messaging().sendEachForMulticast({
